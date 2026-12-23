@@ -22,6 +22,9 @@ const current = (minnie) => {
 /** What the board shows: the game, or the board being edited. */
 const shown = (minnie) => (minnie.editing ? { state: Z.stateFor(minnie.editing.state.b, minnie.editing.state.c, minnie.editing.player), player: minnie.editing.player } : current(minnie));
 
+/** Is the board being edited still the way it was? Then Done just goes back to the game, even one that's over. */
+const asItWas = (minnie) => JSON.stringify(minnie.editing.state) === JSON.stringify(current(minnie).state);
+
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const colorName = (c) => Z.COLOR_NAMES[c];
 const nameOf = (c) => (c === "x" ? "no ring" : c === "." ? "empty ring" : `${colorName(c)} marble`);
@@ -153,7 +156,7 @@ function render(minnie) {
   turnEl.textContent = `Player ${Z.other(player)}'s turn instead`;
   turnEl.disabled = aiTurn || over;
   editEl.textContent = editing ? "Done" : "Edit board";
-  editEl.disabled = editing ? !!Z.problemWith(state.b, state.c) : aiTurn;
+  editEl.disabled = editing ? !asItWas(minnie) && !!Z.problemWith(state.b, state.c) : aiTurn;
   editEl.classList.toggle("ps-btn--primary", editing);
   clearEl.hidden = !editing;
   keys.keep();
@@ -161,9 +164,10 @@ function render(minnie) {
 
 function hintText(minnie, state, player, { over, drawn, aiTurn, jumping }) {
   if (minnie.editing) {
-    const wrong = Z.problemWith(state.b, state.c);
+    const wrong = !asItWas(minnie) && Z.problemWith(state.b, state.c);
     if (wrong === "many") return "That's too many marbles: there are 6 white, 8 gray and 10 black, with the ones that have been won.";
     if (wrong === "over") return "Someone has enough marbles to have won, so that game would be over.";
+    if (wrong === "apart") return "Marbles cut off on rings of their own, with none empty, have been won. Take those rings away and add the marbles to a count.";
     if (wrong === "none") return "There has to be a ring to put a marble on, or a jump to make.";
     return "Pick a marble, a ring or ✕ for no ring, then tap the board. Tap the counts to change what each player has won.";
   }
@@ -183,7 +187,7 @@ function hintText(minnie, state, player, { over, drawn, aiTurn, jumping }) {
   else what = `put a ${colorName(move.put)} marble at the +${move.out < 0 ? "" : ", then take away the ring marked ×"}`;
   // MinnieMax isn't shown every move, so a win further off than this one is only likely.
   const { outcome, moves } = MinnieMax.readScore(scores[0], Z.WIN), mine = Math.ceil(moves / 2);
-  if (outcome === "win") return mine === 1 ? `Best move: ${what}. That wins!` : `Best move: ${what}. Player ${player} should win in ${mine} moves.`;
+  if (outcome === "win") return moves === 1 ? `Best move: ${what}. That wins!` : `Best move: ${what}. Player ${player} should win ${mine === 1 ? "from here" : `in ${mine} moves`}.`;
   if (outcome === "lose") return `Best try: ${what}. Player ${Z.other(player)} should win from here.`;
   return `Best move, looking ${plural(depth, "move")} ahead: ${what}.`;
 }
@@ -353,6 +357,7 @@ function tap(minnie, i) {
 function stopEditing(minnie) {
   const { state, player } = minnie.editing;
   if (!Z.problemWith(state.b, state.c)) minnie.stopEditing(Z.stateFor(state.b, state.c, player));
+  else if (asItWas(minnie)) minnie.cancelEditing();
 }
 
 build();

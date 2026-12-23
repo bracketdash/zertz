@@ -110,6 +110,23 @@ section("Boards set by hand, and saves", () => {
   eq("what's wrong", [["w".repeat(7) + ".".repeat(30), none], [s.b, [[4, 0, 0], [0, 0, 0]]], ["x".repeat(37), none], [s.b, none]].map((x) => G.problemWith(...x)), ["many", "over", "none", ""]);
 });
 
+section("Wins on the spot", () => {
+  const rng = seeded(11);
+  let missed = 0, wins = 0;
+  for (let g = 0; g < 60; g++) {
+    let state = G.initialState(), player = 1;
+    for (let k = 0; k < 80 && !state.w; k++) {
+      const all = G.allMoves(state, player), winning = (m) => G.getNextState(state, player, m).state.w === player;
+      if (state.c[player - 1].some((n) => n > 1) && all.some(winning)) { wins++; if (!G.getMoves(state, player).some(winning)) missed++; }
+      ({ state, player } = G.getNextState(state, player, pick(all, rng)));
+    }
+  }
+  check(`enough of them (${wins})`, wins > 40);
+  eq("one is always offered, whatever color it takes", missed, 0);
+  const b = "w" + "x".repeat(20) + "." .repeat(16), none = [0, 0, 0];
+  eq("a marble cut off on its own has been won already", G.problemWith(b, [none, none]), "apart");
+});
+
 /* ---------- MinnieMax on its own: the app's search, with no page ---------- */
 const MinnieMax = require("minnie-max");
 const timer = global.setTimeout;

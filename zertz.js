@@ -236,8 +236,9 @@
       loose = loose.filter((i) => !quiet.includes(i)).concat(quiet.slice(0, 1));
       free[at] = ".";
       if (!loose.length) loose = [-1];
-      // Away from everything, any color does the same, near enough.
-      for (const put of near[a] ? colors : colors.slice(-1)) for (const out of loose) {
+      // Away from everything, any color does the same, near enough, unless it could be cut off, and won, at once.
+      const alone = NEXT[at].filter((j) => j >= 0 && b[j] !== "x").length < 2;
+      for (const put of near[a] || alone ? colors : colors.slice(-1)) for (const out of loose) {
         const move = { put, at, out }, next = getNextState(state, player, move).state;
         if (next.w === player) return [move];
         list.push({ move, rank: settle(next, player, 3) - (near[a] ? 0 : 0.01) });
@@ -270,11 +271,12 @@
     return POOL.every((n, k) => on[k] + state.p[k] + state.c[0][k] + state.c[1][k] === n);
   }
 
-  /** What's wrong with a board set up by hand: "" when nothing is, "over", "many" or "none". */
+  /** What's wrong with a board set up by hand: "" when nothing is, "over", "many", "apart" or "none". */
   function problemWith(b, c) {
     const on = countOf(b);
     if (POOL.some((n, k) => on[k] + c[0][k] + c[1][k] > n)) return "many";
     if (c.some(hasWon)) return "over";
+    if (cutOff([...b]).length && b.includes(".")) return "apart";
     return canJump(b) || b.includes(".") ? "" : "none";
   }
 
