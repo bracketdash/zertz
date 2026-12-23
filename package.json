@@ -1,0 +1,11 @@
+{
+  "name": "zertz",
+  "private": true,
+  "description": "Play ZÈRTZ, or follow a real game, and see the best move: MinnieMax looks ahead to find it, or plays either side.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "minnie-max": "^7.2.0"
+  }
+}

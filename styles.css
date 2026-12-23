@@ -1,0 +1,169 @@
+/* ZÈRTZ Helper: only what's particular to this app.
+   The frame, controls and the turn line come from Playset (playset.css). */
+
+/* ---------- the board ---------- */
+
+.board {
+  --u: 47px; /* from one ring to the next */
+  --blue: #1f5fa8;
+  height: calc(var(--u) * 6.2);
+  isolation: isolate;
+  margin: 0 auto;
+  position: relative;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  width: calc(var(--u) * 7);
+}
+
+.spot {
+  background: none;
+  border-radius: 50%;
+  height: var(--u);
+  padding: 0;
+  position: absolute;
+  width: var(--u);
+}
+.spot:disabled { cursor: default; opacity: 1; }
+.spot:focus-visible { outline: 3px solid var(--ps-accent); outline-offset: 0; z-index: 4; }
+
+/* A ring of dark stone, with the table showing through the hole. */
+.ring {
+  border: calc(var(--u) * 0.23) solid #59646e;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(0 0 0 / 0.35);
+  display: block;
+  inset: 2%;
+  pointer-events: none;
+  position: absolute;
+}
+.spot.gone > .ring { display: none; }
+.board.editing .spot.gone > .ring { background: none; border: 1.5px dashed var(--ps-muted); box-shadow: none; display: block; opacity: 0.6; }
+.spot.last > .ring { border-color: #d9a90f; }
+.spot.is-picked > .ring { border-color: #3f7fc4; }
+.spot.loose > .ring { border-color: #b8483c; }
+.spot.lift > .ring { border-style: dashed; opacity: 0.6; }
+.spot.target::after {
+  background: var(--blue);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  content: "";
+  height: 26%;
+  left: 34%;
+  pointer-events: none;
+  position: absolute;
+  top: 34%;
+  width: 26%;
+}
+.board.editing { border-radius: var(--ps-radius-lg); outline: 2px dashed var(--ps-accent); outline-offset: 3px; }
+
+/* ---------- marbles ---------- */
+
+.marble {
+  border-radius: 50%;
+  display: block;
+  inset: 14%;
+  pointer-events: none;
+  position: absolute;
+}
+.marble[hidden] { display: none; }
+.marble.w { background: radial-gradient(circle at 34% 30%, #fff 0 14%, #f6f0e2 40%, #cfc4ab); box-shadow: inset 0 0 0 1px #94876b, 0 2px 3px rgb(0 0 0 / 0.4); }
+.marble.g { background: radial-gradient(circle at 34% 30%, #e8edf1 0 8%, #97a3ad 38%, #67737e); box-shadow: inset 0 0 0 1px #4b5660, 0 2px 3px rgb(0 0 0 / 0.4); }
+.marble.k { background: radial-gradient(circle at 34% 30%, #9aa3ab 0 6%, #2c3238 34%, #101316); box-shadow: inset 0 0 0 1px #000, 0 2px 3px rgb(0 0 0 / 0.4); }
+.marble.faint { opacity: 0.8; }
+.marble.is-suggested { outline: 3px solid #3f8be0; outline-offset: 1px; }
+
+/* The order of the hops in a jump, or the ring to take away. */
+.badge {
+  background: #1f5fa8;
+  border-radius: 9px;
+  color: #fff;
+  font: 700 12px/1 var(--ps-font);
+  min-width: 18px;
+  padding: 3px 5px;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  text-align: center;
+  top: 0;
+  z-index: 2;
+}
+.badge.out { background: #a8372c; }
+
+/* On its way somewhere, or off the board (app.js adds these). */
+.spot.ghost { pointer-events: none; z-index: 3; }
+
+/* ---------- around the board ---------- */
+
+.won { align-items: center; color: var(--ps-muted); display: flex; font-size: var(--ps-text-sm); gap: var(--ps-space-2); justify-content: center; margin: var(--ps-space-2) 0; }
+.won.is-turn > span:first-child { color: var(--ps-ink); font-weight: 700; }
+.won button, .won .count {
+  align-items: center;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--ps-ink);
+  display: flex;
+  font: inherit;
+  font-weight: 700;
+  gap: 5px;
+  min-height: 32px;
+  padding: 2px 8px;
+}
+.won button { border: 1px dashed var(--ps-accent); min-height: 40px; }
+.won .marble, .palette .marble { flex: none; height: 20px; inset: auto; position: static; width: 20px; }
+
+.under { margin: var(--ps-space-3) 0; min-height: 50px; }
+.palette { display: flex; gap: 8px; justify-content: center; }
+.palette[hidden] { display: none; }
+.palette > button { align-items: center; background: var(--ps-surface-2); border: 1px solid var(--ps-line); border-radius: 10px; color: var(--ps-ink); display: flex; font-weight: 700; gap: 7px; height: 46px; justify-content: center; min-width: 52px; padding: 0 10px; position: relative; }
+.palette > button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ps-bg), 0 0 0 5px var(--ps-accent); }
+.palette > button:disabled { opacity: 0.45; }
+.palette .marble { height: 26px; width: 26px; }
+.palette .ring { --u: 30px; height: 28px; inset: auto; position: static; width: 28px; }
+
+@media (max-width: 367px) {
+  .board { --u: 41px; }
+  .palette { gap: 6px; }
+  .palette > button { min-width: 46px; padding: 0 7px; }
+}
+
+/* ---------- the turn line ---------- */
+
+/* On a phone the control bar comes after everything else, so there's an Undo up here too. */
+.turn-line {
+  align-items: center;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  margin-bottom: var(--ps-space-3);
+}
+
+.turn-line > .ps-turn {
+  grid-column: 2;
+  margin: 0;
+}
+
+.turn-line > #flip {
+  justify-self: start;
+}
+
+.turn-line > #undo {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.turn-line svg {
+  fill: none;
+  height: 20px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+  width: 20px;
+}
+
+@media (min-width: 960px) {
+  .turn-line > #undo {
+    display: none;
+  }
+}
