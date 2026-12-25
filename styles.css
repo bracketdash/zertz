@@ -167,3 +167,8 @@
     display: none;
   }
 }
+
+/* On a wide screen the board shrinks to fit the window, so that the line under it is on the screen too. */
+@media (min-width: 960px) {
+  .board { --u: clamp(32px, calc((100dvh / var(--ps-zoom) - 309px) / 6.2), 47px); }
+}
