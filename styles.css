@@ -143,10 +143,6 @@
   margin: 0;
 }
 
-.turn-line > #flip {
-  justify-self: start;
-}
-
 .turn-line > #undo {
   grid-column: 3;
   justify-self: end;
