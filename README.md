@@ -1,4 +1,4 @@
-# ZÈRTZ Helper
+# ZÈRTZ Trainer
 
 1. Go here: https://bracketdash.github.io/zertz/
 2. See the best move: the marble with a + is one to put down, and the ring with a × is the one to take away after it. When there's a jump to make, the outlined marble hops along the numbers.

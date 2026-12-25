@@ -365,7 +365,7 @@ build();
 new MinnieMax({
   el: document.querySelector(".minniemax"),
   localStorageKey: STORAGE_KEY,
-  forceHighlight: "This helper is for finding good moves. It isn't a replacement for ZÈRTZ, so the best move always shows. To play without it, get the real game.",
+  forceHighlight: "This trainer is for finding good moves. It isn't a replacement for ZÈRTZ, so the best move always shows. To play without it, get the real game.",
   initialState: Z.initialState(),
   getMoves: ({ state, player }) => Z.getMoves(state, player),
   getNextState: ({ state, player, move }) => Z.getNextState(state, player, move),
