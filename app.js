@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 const boardEl = $("board"), statusEl = $("status"), hintEl = $("hint"), poolEl = $("pool"), paletteEl = $("palette");
 const wonEls = { 1: $("won1"), 2: $("won2") }, undoEl = $("undo"), turnEl = $("switch-turn"), editEl = $("edit"), clearEl = $("clear");
 
+let tools = null;    // the buttons beside the board
 let scores = null; // every move with its score, best first, for the board shown
 let color = "k";   // the marble a tap puts down
 let put = -1;      // where one has just gone down, while its loose ring is being picked
@@ -22,8 +23,6 @@ const current = (minnie) => {
 /** What the board shows: the game, or the board being edited. */
 const shown = (minnie) => (minnie.editing ? { state: Z.stateFor(minnie.editing.state.b, minnie.editing.state.c, minnie.editing.player), player: minnie.editing.player } : current(minnie));
 
-/** Is the board being edited still the way it was? Then Done just goes back to the game, even one that's over. */
-const asItWas = (minnie) => JSON.stringify(minnie.editing.state) === JSON.stringify(current(minnie).state);
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const colorName = (c) => Z.COLOR_NAMES[c];
@@ -152,19 +151,13 @@ function render(minnie) {
   else if (over) statusEl.textContent = state.w === 3 ? "A draw" : `Player ${state.w} wins!`;
   else statusEl.textContent = `Player ${player}'s turn`;
   hintEl.textContent = hintText(minnie, state, player, { over, drawn, aiTurn, jumping });
-  undoEl.disabled = !minnie.canUndo();
-  turnEl.textContent = `Player ${Z.other(player)}'s turn instead`;
-  turnEl.disabled = aiTurn || over;
-  editEl.textContent = editing ? "Done" : "Edit board";
-  editEl.disabled = editing ? !asItWas(minnie) && !!Z.problemWith(state.b, state.c) : aiTurn;
-  editEl.classList.toggle("ps-btn--primary", editing);
-  clearEl.hidden = !editing;
+  tools?.show();
   keys.keep();
 }
 
 function hintText(minnie, state, player, { over, drawn, aiTurn, jumping }) {
   if (minnie.editing) {
-    const wrong = !asItWas(minnie) && Z.problemWith(state.b, state.c);
+    const wrong = minnie.isEdited && Z.problemWith(state.b, state.c);
     if (wrong === "many") return "That's too many marbles: there are 6 white, 8 gray and 10 black, with the ones that have been won.";
     if (wrong === "over") return "Someone has enough marbles to have won, so that game would be over.";
     if (wrong === "apart") return "Marbles cut off on rings of their own, with none empty, have been won. Take those rings away and add the marbles to a count.";
@@ -194,25 +187,9 @@ function hintText(minnie, state, player, { over, drawn, aiTurn, jumping }) {
 
 /* ---------- showing a move happen ---------- */
 
-/** How many times normal speed to play: the switch in the header (speed.js, shared by all the apps). */
-const rate = () => window.AnimationSpeed?.rate() ?? 1;
-const isCalm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-let seen = null; // the last step drawn, so only a new move is animated
-let moving = []; // the animations running now
+// The board is up to date before anything moves, so motion.stop() just leaves it as it is.
+const motion = Playset.motion({ onStop: () => boardEl.querySelectorAll(".ghost").forEach((el) => el.remove()) });
 
-function run(el, frames, options) {
-  const a = el.animate(frames, { fill: "backwards", ...options });
-  a.playbackRate = rate();
-  moving.push(a);
-  return a;
-}
-
-/** Stop what's playing: the board is up to date already, so it's just drawn as it is. */
-function stopMoving() {
-  moving.forEach((a) => a.cancel());
-  moving = [];
-  boardEl.querySelectorAll(".ghost").forEach((el) => el.remove());
-}
 
 /** The move that made the last step. Two can make the same board, so it's the one tapped in if there is one. */
 function lastOf(minnie) {
@@ -221,7 +198,7 @@ function lastOf(minnie) {
 }
 
 const HOP = 300, LAND = 200;
-const land = (i) => run(cells[i].children[1], [{ transform: "translateY(-12px) scale(1.25)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: LAND, easing: "ease-in" });
+const land = (i) => motion.run(cells[i].children[1], [{ transform: "translateY(-12px) scale(1.25)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: LAND, easing: "ease-in" });
 
 /** Something that's leaving the board, fading where it was: a marble as it's won, or a ring sliding off. */
 function leave(i, html, delay, away = false) {
@@ -233,7 +210,7 @@ function leave(i, html, delay, away = false) {
   el.innerHTML = html;
   boardEl.append(el);
   const far = Math.hypot(x - 3.5, y - 3.1) || 1, out = away ? `translate(${((x - 3.5) / far) * 34}px, ${((y - 3.1) / far) * 34}px)` : "scale(0.5)";
-  const a = run(el, [{ transform: "none", opacity: 1 }, { transform: out, opacity: 0 }], { delay, duration: 280, easing: "ease-in", fill: "both" });
+  const a = motion.run(el, [{ transform: "none", opacity: 1 }, { transform: out, opacity: 0 }], { delay, duration: 280, easing: "ease-in", fill: "both" });
   a.onfinish = a.oncancel = () => el.remove();
 }
 
@@ -248,8 +225,8 @@ function hop(spots, was, first = 0) {
     leave(taken[k], `<span class="ring"></span>${marble(was[taken[k]])}`, (k - first) * HOP + HOP * 0.45);
   }
   frames.push({ transform: "none", offset: 1 });
-  run(ball, frames, { duration: HOP * hops });
-  run(cells[end], [{ zIndex: 4 }, { zIndex: 4 }], { duration: HOP * hops });
+  motion.run(ball, frames, { duration: HOP * hops });
+  motion.run(cells[end], [{ zIndex: 4 }, { zIndex: 4 }], { duration: HOP * hops });
   return HOP * hops;
 }
 
@@ -271,35 +248,30 @@ function animate(minnie, before, already) {
       time = start + 560;
     });
   }
-  minnie.minMoveTime = (time + 450) / rate(); // MinnieMax's next move waits for this one to play out
+  minnie.minMoveTime = (time + 450) / Playset.speed.rate(); // MinnieMax's next move waits for this one to play out
 }
 
 /* ---------- thinking ---------- */
 
 function think(minnie) {
-  scores = null;
   put = -1;
   path = null;
-  render(minnie);
-  minnie.getSuggestions().then((moves) => {
-    if (!moves) return; // nothing to show, or the board has changed since
+  minnie.suggest((moves) => { // at once with none, then again with some to show
     scores = moves;
     render(minnie);
   });
 }
 
 /** Something changed: draw it, think about it, and show how it happened if it's a new step. */
-function changed(minnie) {
-  const { history } = minnie, now = history[history.length - 1], before = history[history.length - 2];
-  const isNew = !!before && before === seen && now !== seen, already = !!played;
-  if (now !== seen) {
-    stopMoving();
+function changed(minnie, { stepped, before }) {
+  const already = !!played;
+  if (stepped) {
+    motion.stop();
     tapped = played;
   }
-  seen = now;
   played = null;
   think(minnie);
-  if (isNew && !isCalm()) animate(minnie, before, already);
+  if (before && !Playset.calm()) animate(minnie, before, already);
 }
 
 /* ---------- moves and tools ---------- */
@@ -329,9 +301,9 @@ function tap(minnie, i) {
       const on = goingOn(moves), done = on.find((m) => m.path.length === path.length);
       if (done) return play(minnie, done, true);
       if (on.length) {
-        stopMoving();
+        motion.stop();
         render(minnie);
-        if (!isCalm()) hop(path, state.b, path.length - 2);
+        if (!Playset.calm()) hop(path, state.b, path.length - 2);
         return;
       }
       path = was;
@@ -343,21 +315,20 @@ function tap(minnie, i) {
   if (put >= 0) {
     if (i !== put) return play(minnie, { put: color, at: put, out: i }, true);
     put = -1; // take it back
-    stopMoving();
+    motion.stop();
     return render(minnie);
   }
   if (play(minnie, { put: color, at: i, out: -1 })) return; // no ring to take away
   put = i;
-  stopMoving();
+  motion.stop();
   render(minnie);
-  if (!isCalm()) land(i);
+  if (!Playset.calm()) land(i);
 }
 
 /** Keep the edited board as a new step, so Undo brings back the old one. */
 function stopEditing(minnie) {
   const { state, player } = minnie.editing;
-  if (!Z.problemWith(state.b, state.c)) minnie.stopEditing(Z.stateFor(state.b, state.c, player));
-  else if (asItWas(minnie)) minnie.cancelEditing();
+  minnie.stopEditing(Z.stateFor(state.b, state.c, player));
 }
 
 build();
@@ -373,9 +344,8 @@ new MinnieMax({
   isGameOver: ({ state }) => Z.isOver(state),
   getStateKey: ({ state }) => Z.keyOf(state),
   isValidState: ({ state, player }) => Z.isValid(state) && state.t === (player === 2 ? 2 : 1),
-  onChange: ({ minnie }) => changed(minnie),
+  onChange: ({ minnie, ...change }) => changed(minnie, change),
   onReady: ({ minnie }) => {
-    seen = minnie.getState();
     const on = (el, selector, fn) => el.addEventListener("click", (e) => {
       const hit = e.target.closest(selector);
       if (hit) fn(hit);
@@ -389,23 +359,27 @@ new MinnieMax({
       won[k] = (won[k] + 1) % Z.GOALS[k];
       render(minnie);
     });
-    undoEl.addEventListener("click", () => minnie.undo());
-    turnEl.addEventListener("click", () => {
-      if (minnie.editing) return minnie.switchTurn();
-      const { state, player } = current(minnie);
-      minnie.switchTurn({ ...state, t: Z.other(player) });
-    });
-    editEl.addEventListener("click", () => {
-      stopMoving();
-      if (minnie.editing) return stopEditing(minnie);
-      put = -1;
-      path = null;
-      minnie.startEditing();
-    });
-    clearEl.addEventListener("click", () => {
-      if (!minnie.editing) return;
-      Object.assign(minnie.editing.state, { b: ".".repeat(Z.SIZE), c: [[0, 0, 0], [0, 0, 0]] });
-      render(minnie);
+    editEl.addEventListener("click", motion.stop);
+    tools = MinnieMax.bindTools(minnie, {
+      undo: undoEl, turn: turnEl, edit: editEl, clear: clearEl,
+      turnText: (player) => `Player ${player}'s turn instead`,
+      canTurn: () => !!minnie.editing || !(Z.isOver(current(minnie).state) || minnie.isDrawByRepetition()),
+      canFinish: () => !Z.problemWith(minnie.editing.state.b, minnie.editing.state.c),
+      onTurn() {
+        if (minnie.editing) return minnie.switchTurn();
+        const { state, player } = current(minnie);
+        minnie.switchTurn({ ...state, t: Z.other(player) });
+      },
+      onEdit() {
+        put = -1;
+        path = null;
+        minnie.startEditing();
+      },
+      onDone: () => stopEditing(minnie),
+      onClear() {
+        Object.assign(minnie.editing.state, { b: ".".repeat(Z.SIZE), c: [[0, 0, 0], [0, 0, 0]] });
+      },
+      onDraft: () => render(minnie),
     });
     window.ZertzApp = {
       minnie, play,
